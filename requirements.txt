@@ -1,0 +1,4 @@
+# Dependensi fungsi Lambda (lambda/lambda_function.py)
+# boto3 sudah tersedia di runtime Lambda Python 3.12, jadi tidak perlu dipaketkan.
+# Dicantumkan untuk dokumentasi dan pengujian lokal.
+boto3>=1.34
