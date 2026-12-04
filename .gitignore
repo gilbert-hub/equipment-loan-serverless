@@ -12,3 +12,7 @@ __pycache__/
 # Lain-lain
 .DS_Store
 *.zip
+
+# Berkas lokal berisi nilai asli
+*.local
+secrets*
