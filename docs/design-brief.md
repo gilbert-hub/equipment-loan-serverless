@@ -3,6 +3,8 @@
 Tugas Individu Komputasi Awan, Week 12 - Design & AWS Setup
 Nama: Gilbert S. H. Nainggolan
 
+Dokumen desain awal (Week 12). Arsitektur akhir (as-built) dan hasil pengujian ada di README.md.
+
 ## 1. Use case
 Sistem peminjaman alat untuk mencatat alat yang tersedia, siapa yang
 meminjam, dan kapan alat harus dikembalikan. Pengguna dapat menambah alat,
@@ -16,8 +18,7 @@ Alasan pemilihan:
 - Data hanya satu entitas tanpa relasi kompleks, sehingga cukup disimpan
   sebagai objek JSON.
 - Tidak perlu mengelola server maupun jaringan (VPC).
-- Biaya mengikuti pemakaian, sehingga hemat untuk budget Learner Lab
-  yang tidak dapat di-reset.
+- Biaya mengikuti pemakaian, sehingga efisien untuk beban kerja kecil.
 
 ### Perubahan desain
 Rancangan awal memakai API Gateway dan DynamoDB. Kedua layanan itu tidak
@@ -62,9 +63,13 @@ Diagram: docs/architecture.png
   izin ke S3 dan CloudWatch Logs.
 - Bucket S3 bersifat privat (Block Public Access aktif); hanya Lambda
   yang mengaksesnya.
-- Function URL memakai auth type NONE agar mudah diuji dengan curl.
-  Konsekuensinya endpoint dapat dipanggil siapa pun yang mengetahui URL-nya,
-  sehingga URL tidak dipublikasikan di repository.
+- Function URL memakai auth type NONE agar dapat diuji dengan curl. Karena
+  endpoint dapat dipanggil siapa pun yang mengetahui URL-nya, akses dijaga di
+  tingkat aplikasi: setiap request wajib menyertakan header `x-api-key`;
+  request tanpa key yang benar ditolak dengan status 401. API key disimpan
+  sebagai environment variable Lambda dan tidak ada di repository.
+- URL Function URL tidak dipublikasikan di repository.
+- Versioning S3 diaktifkan agar objek yang terhapus dapat dipulihkan.
 - Tidak ada kredensial di dalam repository.
 - Tidak memakai VPC karena seluruh layanan adalah managed service.
 
@@ -72,6 +77,6 @@ Diagram: docs/architecture.png
 Lihat deployment/deployment-plan.md
 
 ## 8. Rencana pengujian dan bukti
-Uji tiap endpoint dengan curl atau Postman, lalu lampirkan screenshot
-bucket S3, konfigurasi Lambda, Function URL, output uji, dan log
-CloudWatch di docs/evidence/.
+Pengujian mencakup fungsionalitas CRUD, persistensi data, keamanan (API key,
+bucket privat, validasi input), serta skenario kegagalan dan pemulihan.
+Screenshot dan output uji disimpan di docs/evidence/.
