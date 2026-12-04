@@ -49,33 +49,38 @@ Setiap alat disimpan sebagai satu objek JSON di S3 dengan key `equipment/{id}.js
 Lihat [deployment/deployment-plan.md](deployment/deployment-plan.md)
 
 ## Cara mereproduksi
-1. Buat bucket S3 (region `us-east-1`) dengan Block Public Access tetap aktif.
+Langkah lengkap beserta cleanup ada di [deployment/deployment-plan.md](deployment/deployment-plan.md). Ringkasnya:
+1. Buat bucket S3 (region `us-east-1`) dengan Block Public Access dan Versioning aktif.
 2. Buat fungsi Lambda dari `lambda/lambda_function.py` dengan role `LabRole`,
-   lalu set environment variable `BUCKET_NAME=<nama-bucket>`.
-3. Aktifkan Function URL pada fungsi Lambda tersebut (Auth type: `NONE`).
+   handler `lambda_function.lambda_handler`, timeout 10 detik, dan environment variable
+   `BUCKET_NAME=<nama-bucket>` serta `API_KEY=<string-acak>`.
+3. Aktifkan Function URL (Auth type: `NONE`; akses dijaga lewat header `x-api-key`).
 4. Uji dengan `curl` (contoh di bawah).
 
 ## Contoh pengujian
-Endpoint aktif yang digunakan pada saat pengujian:
-`https://so73vqs5eeozpb3ocbz5hgxpue0mmsum.lambda-url.us-east-1.on.aws` *(catatan: URL bersifat sementara mengikuti sesi AWS Learner Lab; perlu pergantian terhadap `<FUNCTION_URL>` jika melakukan deployment ulang)*.
+Function URL bersifat sementara dan tidak dipublikasikan di repository.
+Isi variabel berikut dengan nilai milikmu sendiri (URL tanpa garis miring di akhir).
 
 ```bash
+export API_URL="<FUNCTION_URL>"
+export API_KEY="<API_KEY>"
+
 # Create
-curl -i -X POST "[https://so73vqs5eeozpb3ocbz5hgxpue0mmsum.lambda-url.us-east-1.on.aws/equipment](https://so73vqs5eeozpb3ocbz5hgxpue0mmsum.lambda-url.us-east-1.on.aws/equipment)" \
-  -H "Content-Type: application/json" \
+curl -i -X POST "$API_URL/equipment" \
+  -H "Content-Type: application/json" -H "x-api-key: $API_KEY" \
   -d '{"id":"eq-001","name":"Proyektor Epson EB-X500","category":"elektronik"}'
 
 # Read (daftar dan detail)
-curl -i "[https://so73vqs5eeozpb3ocbz5hgxpue0mmsum.lambda-url.us-east-1.on.aws/equipment](https://so73vqs5eeozpb3ocbz5hgxpue0mmsum.lambda-url.us-east-1.on.aws/equipment)"
-curl -i "[https://so73vqs5eeozpb3ocbz5hgxpue0mmsum.lambda-url.us-east-1.on.aws/equipment/eq-001](https://so73vqs5eeozpb3ocbz5hgxpue0mmsum.lambda-url.us-east-1.on.aws/equipment/eq-001)"
+curl -i "$API_URL/equipment" -H "x-api-key: $API_KEY"
+curl -i "$API_URL/equipment/eq-001" -H "x-api-key: $API_KEY"
 
 # Update
-curl -i -X PUT "[https://so73vqs5eeozpb3ocbz5hgxpue0mmsum.lambda-url.us-east-1.on.aws/equipment/eq-001](https://so73vqs5eeozpb3ocbz5hgxpue0mmsum.lambda-url.us-east-1.on.aws/equipment/eq-001)" \
-  -H "Content-Type: application/json" \
+curl -i -X PUT "$API_URL/equipment/eq-001" \
+  -H "Content-Type: application/json" -H "x-api-key: $API_KEY" \
   -d '{"status":"borrowed","borrower":"Gilbert Nainggolan","borrowed_at":"2026-11-26","due_date":"2026-11-30"}'
 
 # Delete
-curl -i -X DELETE "[https://so73vqs5eeozpb3ocbz5hgxpue0mmsum.lambda-url.us-east-1.on.aws/equipment/eq-001](https://so73vqs5eeozpb3ocbz5hgxpue0mmsum.lambda-url.us-east-1.on.aws/equipment/eq-001)"
+curl -i -X DELETE "$API_URL/equipment/eq-001" -H "x-api-key: $API_KEY"
 ```
 
 Hasil pengujian lengkap dapat dilihat di [docs/evidence/README.md](docs/evidence/README.md).
