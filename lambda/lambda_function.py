@@ -1,4 +1,5 @@
 import base64
+import hmac
 import json
 import os
 import re
@@ -7,6 +8,7 @@ import boto3
 from botocore.exceptions import ClientError
 
 BUCKET_NAME = os.environ.get("BUCKET_NAME", "")
+API_KEY = os.environ.get("API_KEY", "")
 PREFIX = "equipment/"
 s3 = boto3.client("s3")
 
@@ -21,6 +23,14 @@ def response(status, body):
         "headers": {"Content-Type": "application/json"},
         "body": json.dumps(body),
     }
+
+
+def is_authorized(event):
+    if not API_KEY:
+        return False  # tertutup jika API_KEY belum diatur
+    headers = {k.lower(): v for k, v in (event.get("headers") or {}).items()}
+    provided = headers.get("x-api-key", "")
+    return hmac.compare_digest(provided.encode(), API_KEY.encode())
 
 
 def key_for(item_id):
@@ -132,6 +142,9 @@ def lambda_handler(event, context):
     path = event.get("rawPath", "").rstrip("/")
     print(f"Request: {method} {path}")
 
+    if not is_authorized(event):
+        return response(401, {"message": "API key tidak valid atau tidak ada"})
+
     if not BUCKET_NAME:
         return response(500, {"message": "BUCKET_NAME belum diatur"})
 
@@ -156,3 +169,4 @@ def lambda_handler(event, context):
     except Exception as e:
         print(f"Error: {e}")
         return response(500, {"message": "Terjadi kesalahan pada server"})
+        
