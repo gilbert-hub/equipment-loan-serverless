@@ -1,6 +1,6 @@
 <h1 align="center">ARSITEKTUR LAYANAN PEMINJAMAN BARANG</h1>
 <p align="center">
-  <strong>Komputasi Awan · AWS Learner Lab · Track C</strong>
+  <strong>Komputasi Awan · AWS Academy Sandbox · Track C (Serverless)</strong>
 </p>
 
 <p align="center">
@@ -8,92 +8,151 @@
   NIM 24/543841/TK/60447 · UGM/FT/DTETI/TIF
 </p>
 
-# Equipment Loan
+# Equipment Loan API
 
-Aplikasi peminjaman alat berbasis serverless di AWS.
-Track C (Serverless) - Tugas Individu Komputasi Awan, Week 12.
+Layanan peminjaman alat berbasis serverless di AWS: mencatat alat, status ketersediaan,
+dan peminjamnya lewat API HTTPS dengan operasi CRUD.
 
-## Use case
-Peminjaman alat: mencatat alat, status ketersediaan, dan peminjamnya.
+Tugas Individu Komputasi Awan (Week 12 desain dan setup, Week 14 deployment dan pengujian).
 
-## Arsitektur
-Client → Lambda Function URL → Lambda → S3 (+ CloudWatch Logs)
+- **Video demo:** <LINK_VIDEO>
+- **Bukti pengujian:** [docs/evidence/README.md](docs/evidence/README.md)
+- **Design brief (desain awal):** [docs/design-brief.md](docs/design-brief.md)
+
+## Arsitektur (as-built)
+
+Client → Lambda Function URL → AWS Lambda → Amazon S3 (+ CloudWatch Logs)
 
 ![Arsitektur](docs/architecture.png)
 
-Detail desain: [docs/design-brief.md](docs/design-brief.md)
+| Komponen | Peran |
+|---|---|
+| Lambda Function URL | Endpoint HTTPS tunggal (auth type `NONE`, akses dijaga header `x-api-key`) |
+| AWS Lambda `equipment-handler` | Python 3.12; memilah method dan path, validasi input, logika CRUD |
+| Amazon S3 `equipment-loan-gshn` | Penyimpanan data, satu objek JSON per alat; bucket privat dengan Versioning |
+| IAM `LabRole` | Execution role bawaan sandbox, memberi izin ke S3 dan CloudWatch Logs |
+| Amazon CloudWatch Logs | Log eksekusi Lambda |
 
-## Entitas
-Equipment: id, name, category, status, borrower, borrowed_at, due_date
+Seluruh layanan bersifat managed (tanpa VPC dan tanpa server yang dikelola sendiri).
 
-Setiap alat disimpan sebagai satu objek JSON di S3 dengan key `equipment/{id}.json`.
+### Alasan pemilihan layanan dan trade-off
+- **Lambda Function URL (bukan API Gateway):** API Gateway tidak tersedia di sandbox. Function URL cukup
+  untuk satu endpoint HTTPS, tetapi tidak punya routing, throttling, atau API key bawaan,
+  sehingga routing dan pemeriksaan `x-api-key` dilakukan di kode Lambda.
+- **S3 (bukan DynamoDB):** DynamoDB tidak tersedia di sandbox. S3 cukup untuk satu entitas
+  tanpa relasi dan memberi Versioning untuk pemulihan data. Kekurangannya: tidak ada query
+  atau indeks, dan daftar data dibaca objek per objek sehingga melambat pada data besar.
+- **Auth type `NONE` + API key:** mudah diuji dengan `curl`. Alternatif yang lebih kuat adalah
+  `AWS_IAM` atau Amazon Cognito.
 
-## Endpoint CRUD
-| Method | Path | Fungsi |
-|---|---|---|
-| POST | /equipment | Tambah alat |
-| GET | /equipment | Daftar alat |
-| GET | /equipment/{id} | Detail alat |
-| PUT | /equipment/{id} | Ubah data/status |
-| DELETE | /equipment/{id} | Hapus alat |
+## Entitas data
+Equipment, disimpan sebagai objek JSON di `equipment/{id}.json`.
+
+| Atribut | Keterangan |
+|---|---|
+| `id` | Pengenal unik (huruf, angka, `-`, `_`, maksimal 64 karakter); menjadi nama objek |
+| `name` | Nama alat (wajib) |
+| `category` | Kategori alat |
+| `status` | `available` (bawaan) atau `borrowed` |
+| `borrower` | Nama peminjam |
+| `borrowed_at` | Tanggal pinjam |
+| `due_date` | Batas tanggal kembali |
+
+## Daftar endpoint API
+Semua request wajib menyertakan header `x-api-key`.
+
+| Method | Path | Fungsi | Status sukses | Status error |
+|---|---|---|---|---|
+| POST | `/equipment` | Tambah alat | 201 | 400, 401, 409 |
+| GET | `/equipment` | Daftar alat | 200 | 401 |
+| GET | `/equipment/{id}` | Detail alat | 200 | 400, 401, 404 |
+| PUT | `/equipment/{id}` | Ubah data atau status | 200 | 400, 401, 404 |
+| DELETE | `/equipment/{id}` | Hapus alat | 200 | 400, 401, 404 |
+
+Kode 401: key salah atau tidak ada. 500: kesalahan server (pesan generik, tanpa detail internal).
+
+## Layanan AWS yang digunakan
+Amazon S3, AWS Lambda (dengan Function URL), Amazon CloudWatch Logs, dan AWS IAM (`LabRole`).
+Region: `us-east-1`.
 
 ## Struktur repository
 ```
 ├── README.md
-├── docs/            diagram arsitektur, design brief, bukti AWS
-├── lambda/          kode fungsi Lambda
-└── deployment/      rencana deployment
+├── requirements.txt            dependensi (boto3, sudah ada di runtime Lambda)
+├── .gitignore
+├── lambda/
+│   └── lambda_function.py      kode fungsi Lambda
+├── deployment/
+│   ├── deployment-plan.md      rencana deployment dan cleanup
+│   └── config.example.env      contoh konfigurasi (hanya placeholder)
+├── tests/
+│   └── smoke_test.sh           skrip uji otomatis
+└── docs/
+    ├── architecture.png        diagram arsitektur
+    ├── architecture.drawio     sumber diagram (draw.io)
+    ├── design-brief.md         design brief
+    └── evidence/               bukti pengujian dan screenshot
 ```
 
-## Rencana deployment
-Lihat [deployment/deployment-plan.md](deployment/deployment-plan.md)
+## Langkah deployment
+Rincian ada di [deployment/deployment-plan.md](deployment/deployment-plan.md). Ringkasnya:
 
-## Cara mereproduksi
-Langkah lengkap beserta cleanup ada di [deployment/deployment-plan.md](deployment/deployment-plan.md). Ringkasnya:
-1. Buat bucket S3 (region `us-east-1`) dengan Block Public Access dan Versioning aktif.
-2. Buat fungsi Lambda dari `lambda/lambda_function.py` dengan role `LabRole`,
-   handler `lambda_function.lambda_handler`, timeout 10 detik, dan environment variable
-   `BUCKET_NAME=<nama-bucket>` serta `API_KEY=<string-acak>`.
-3. Aktifkan Function URL (Auth type: `NONE`; akses dijaga lewat header `x-api-key`).
-4. Uji dengan `curl` (contoh di bawah).
+1. **S3:** buat bucket `equipment-loan-gshn` (region `us-east-1`), biarkan Block Public Access aktif,
+   dan aktifkan Bucket Versioning.
+2. **Lambda:** buat fungsi `equipment-handler` (Python 3.12) dengan execution role `LabRole`.
+   Atur environment variable (lihat [config.example.env](deployment/config.example.env)):
+   - `BUCKET_NAME=equipment-loan-gshn`
+   - `API_KEY=<string acak, tidak disimpan di repository>`
 
-## Contoh pengujian
-Function URL bersifat sementara dan tidak dipublikasikan di repository.
-Isi variabel berikut dengan nilai milikmu sendiri (URL tanpa garis miring di akhir).
+   Tempel isi `lambda/lambda_function.py`, klik **Deploy**, lalu atur handler
+   `lambda_function.lambda_handler` dan timeout 10 detik.
+3. **Function URL:** pada tab Configuration buat Function URL dengan auth type `NONE`,
+   invoke mode `BUFFERED`. Pastikan kebijakan berbasis sumber daya memuat izin
+   `lambda:InvokeFunctionUrl` (auth type NONE) dan `lambda:InvokeFunction` dengan kondisi
+   `lambda:InvokedViaFunctionUrl = true`.
+4. **Uji:** jalankan smoke test (lihat bagian berikut).
 
+### Menjalankan smoke test
 ```bash
-export API_URL="<FUNCTION_URL>"
+export API_URL="<FUNCTION_URL>"   # tanpa garis miring di akhir
 export API_KEY="<API_KEY>"
-
-# Create
-curl -i -X POST "$API_URL/equipment" \
-  -H "Content-Type: application/json" -H "x-api-key: $API_KEY" \
-  -d '{"id":"eq-001","name":"Proyektor Epson EB-X500","category":"elektronik"}'
-
-# Read (daftar dan detail)
-curl -i "$API_URL/equipment" -H "x-api-key: $API_KEY"
-curl -i "$API_URL/equipment/eq-001" -H "x-api-key: $API_KEY"
-
-# Update
-curl -i -X PUT "$API_URL/equipment/eq-001" \
-  -H "Content-Type: application/json" -H "x-api-key: $API_KEY" \
-  -d '{"status":"borrowed","borrower":"Gilbert Nainggolan","borrowed_at":"2026-11-26","due_date":"2026-11-30"}'
-
-# Delete
-curl -i -X DELETE "$API_URL/equipment/eq-001" -H "x-api-key: $API_KEY"
+bash tests/smoke_test.sh
 ```
+Skrip menjalankan 14 pemeriksaan (keamanan, CRUD, validasi, error) dan membersihkan data ujinya.
+Contoh perintah `curl` per endpoint ada di [docs/evidence/README.md](docs/evidence/README.md).
 
-Hasil pengujian lengkap dapat dilihat di [docs/evidence/README.md](docs/evidence/README.md).
+## Cleanup
+Dilakukan setelah bukti pengujian dan video demo selesai:
+1. Lambda → Configuration → Function URL → **Delete** (endpoint publik mati).
+2. **Delete function** `equipment-handler`.
+3. S3 → bucket `equipment-loan-gshn` → **Empty** (menghapus semua objek, versi, dan penanda hapus),
+   lalu **Delete bucket**.
+4. CloudWatch → Log groups → hapus `/aws/lambda/equipment-handler`.
+5. Verifikasi bahwa Lambda, S3, dan log group sudah kosong. `LabRole` adalah bagian dari
+   sandbox dan tidak dihapus.
 
-## Status
-- [x] Repo dibuat
-- [x] Design brief
-- [x] Rencana deployment
-- [x] Diagram arsitektur diunggah
-- [x] Bucket S3 (`equipment-loan-gshn`)
-- [x] Lambda (`equipment-handler`)
-- [x] Function URL
-- [x] Bukti uji koneksi ([docs/evidence/](docs/evidence/README.md))
+## Hasil pengujian (ringkas)
+| Kategori | Hasil |
+|---|---|
+| Fungsional (smoke test dan CRUD) | 14 lulus, 0 gagal |
+| Persistensi | Data tetap ada setelah lingkungan eksekusi Lambda dibuat ulang |
+| Keamanan | 401 tanpa atau dengan key salah; S3 `AccessDenied`; input tidak valid ditolak (400) |
+| Pemulihan | Data terhapus dipulihkan lewat S3 Versioning; konfigurasi salah menghasilkan 500 tertangani lalu pulih |
 
-## Catatan keamanan
-Tidak ada kredensial AWS (Access Key maupun Secret Key) di repository ini.
+Detail, perintah, dan screenshot: [docs/evidence/README.md](docs/evidence/README.md).
+
+## Status pengerjaan
+- [x] Repo, design brief, dan rencana deployment
+- [x] Diagram arsitektur
+- [x] Deployment di AWS (bucket S3, Lambda, Function URL)
+- [x] Pengujian fungsional, persistensi, keamanan, dan pemulihan
+- [x] Bukti pengujian di `docs/evidence/`
+- [ ] Video demo
+- [ ] Cleanup resource AWS
+
+## Catatan lingkungan dan keamanan
+- Dikerjakan di sandbox AWS Academy tanpa sistem kredit. API Gateway dan DynamoDB tidak
+  tersedia di sandbox ini, sehingga rancangan awal diganti dengan Function URL dan S3.
+  Resource sandbox bersifat sementara.
+- Tidak ada kredensial AWS, API key, maupun Function URL di repository.
+  Nilai `API_KEY` hanya diatur di konsol Lambda.
