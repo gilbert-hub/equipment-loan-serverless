@@ -1,0 +1,206 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Equipment Loan System</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+</head>
+<body>
+
+    <header class="header">
+        <div class="container header-content">
+            <div>
+                <h1>Equipment Loan System</h1>
+                <p>Cloud-Based Equipment Management</p>
+            </div>
+            <span id="connection-status" class="connection-status">
+                Disconnected
+            </span>
+        </div>
+    </header>
+
+    <main class="container">
+
+        <!-- AWS API Configuration -->
+        <section class="panel">
+            <h2>API Configuration</h2>
+
+            <form id="connection-form">
+                <div class="form-group">
+                    <input type="password" id="api-url"
+                        placeholder="Enter Lambda Function URL"
+                        autocomplete="off"
+                        spellcheck="false"
+                        required>
+                </div>
+
+                <div class="form-group">
+                    <input type="password" id="api-key"
+                        placeholder="Enter your API key"
+                        autocomplete="off"
+                        spellcheck="false"
+                        required>
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    Connect to AWS
+                </button>
+            </form>
+        </section>
+
+        <!-- Dashboard Statistics -->
+        <section class="dashboard">
+            <div class="stat-card">
+                <p>Total Equipment</p>
+                <h2 id="total-equipment">0</h2>
+            </div>
+
+            <div class="stat-card available">
+                <p>Available</p>
+                <h2 id="total-available">0</h2>
+            </div>
+
+            <div class="stat-card borrowed">
+                <p>Borrowed</p>
+                <h2 id="total-borrowed">0</h2>
+            </div>
+        </section>
+
+        <!-- Notification -->
+        <div id="notification" role="status" hidden></div>
+
+        <!-- Equipment Management -->
+        <section class="panel">
+            <div class="section-header">
+                <div>
+                    <h2>Equipment Inventory</h2>
+                    <p>Manage equipment and borrowing activities.</p>
+                </div>
+
+                <button id="add-equipment" class="btn btn-primary">
+                    + Add Equipment
+                </button>
+            </div>
+
+            <div class="toolbar">
+                <input type="search" id="search-input"
+                    placeholder="Search equipment...">
+
+                <select id="status-filter">
+                    <option value="all">All Status</option>
+                    <option value="available">Available</option>
+                    <option value="borrowed">Borrowed</option>
+                </select>
+
+                <button id="refresh-button" class="btn btn-secondary">
+                    Refresh
+                </button>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Equipment Name</th>
+                            <th>Category</th>
+                            <th>Status</th>
+                            <th>Borrower</th>
+                            <th>Due Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="equipment-list">
+                        <tr>
+                            <td colspan="7" class="empty-state">
+                                Connect to AWS to load equipment.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Add and Edit Equipment Dialog -->
+    <dialog id="equipment-dialog">
+        <form id="equipment-form">
+            <h2 id="dialog-title">Add Equipment</h2>
+
+            <div class="form-group">
+                <label for="equipment-id">Equipment ID</label>
+                <input type="text" id="equipment-id"
+                    placeholder="EQ002" required>
+            </div>
+
+            <div class="form-group">
+                <label for="equipment-name">Equipment Name</label>
+                <input type="text" id="equipment-name" required>
+            </div>
+
+            <div class="form-group">
+                <label for="equipment-category">Category</label>
+                <input type="text" id="equipment-category" required>
+            </div>
+
+            <div class="dialog-actions">
+                <button type="button" id="cancel-equipment"
+                    class="btn btn-secondary">
+                    Cancel
+                </button>
+
+                <button type="submit" class="btn btn-primary">
+                    Save Equipment
+                </button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Borrow Equipment Dialog -->
+    <dialog id="borrow-dialog">
+        <form id="borrow-form">
+            <h2>Borrow Equipment</h2>
+
+            <input type="hidden" id="borrow-equipment-id">
+
+            <div class="form-group">
+                <label for="borrower-name">Borrower Name</label>
+                <input type="text" id="borrower-name" required>
+            </div>
+
+            <div class="form-group">
+                <label for="borrowed-at">Borrowing Date</label>
+                <input type="date" id="borrowed-at" required>
+            </div>
+
+            <div class="form-group">
+                <label for="due-date">Due Date</label>
+                <input type="date" id="due-date" required>
+            </div>
+
+            <div class="dialog-actions">
+                <button type="button" id="cancel-borrow"
+                    class="btn btn-secondary">
+                    Cancel
+                </button>
+
+                <button type="submit" class="btn btn-primary">
+                    Confirm Borrowing
+                </button>
+            </div>
+        </form>
+    </dialog>
+
+    <footer>
+        <p>Equipment Loan Serverless</p>
+        <p>Powered by AWS Lambda &amp; Amazon S3</p>
+        <p>Cloud Computing Project</p>
+    </footer>
+
+</body>
+</html>
