@@ -3,7 +3,7 @@
 Tugas Individu Komputasi Awan, Week 12 - Design & AWS Setup
 Nama: Gilbert S. H. Nainggolan
 
-Dokumen desain awal (Week 12). Arsitektur akhir (as-built) dan hasil pengujian ada di README.md.
+Dokumen desain awal (Week 12) dengan catatan implementasi akhir Week 14 (10 Desember 2026). Lihat [README utama](../README.md).
 
 ## 1. Use case
 Sistem peminjaman alat untuk mencatat alat yang tersedia, siapa yang
@@ -56,13 +56,13 @@ Client -> Function URL -> Lambda -> S3, dengan log di CloudWatch.
 2. Function URL meneruskan request ke fungsi Lambda.
 3. Lambda membaca, menulis, atau menghapus objek JSON di bucket S3.
 4. Hasil dikembalikan sebagai JSON ke client.
-Diagram: docs/architecture.png
+Diagram akhir: [architecture.png](architecture.png)
 
 ## 6. IAM dan keamanan
 - Lambda memakai execution role LabRole (bawaan Learner Lab) dengan
   izin ke S3 dan CloudWatch Logs.
-- Bucket S3 bersifat privat (Block Public Access aktif); hanya Lambda
-  yang mengaksesnya.
+- Bucket S3 bersifat privat (Block Public Access aktif); Lambda
+  yang mengaksesnya melalui alur aplikasi; identitas IAM berizin juga dapat mengakses bucket.
 - Function URL memakai auth type NONE agar dapat diuji dengan curl. Karena
   endpoint dapat dipanggil siapa pun yang mengetahui URL-nya, akses dijaga di
   tingkat aplikasi: setiap request wajib menyertakan header `x-api-key`;
@@ -74,9 +74,27 @@ Diagram: docs/architecture.png
 - Tidak memakai VPC karena seluruh layanan adalah managed service.
 
 ## 7. Rencana deployment
-Lihat deployment/deployment-plan.md
+Lihat [deployment plan](../deployment/deployment-plan.md).
 
 ## 8. Rencana pengujian dan bukti
 Pengujian mencakup fungsionalitas CRUD, persistensi data, keamanan (API key,
 bucket privat, validasi input), serta skenario kegagalan dan pemulihan.
 Screenshot dan output uji disimpan di docs/evidence/.
+
+## 9. Implementasi akhir (Week 14)
+Frontend HTML5, CSS3, dan Vanilla JavaScript berjalan lokal melalui Live Server dan menggunakan Fetch API melalui HTTPS. CORS Function URL diaktifkan (origin `*`, header `content-type` dan `x-api-key`). Frontend tidak mengakses S3 langsung.
+
+![Arsitektur akhir](architecture.png)
+
+Smoke test backend 14/14 lulus pada deployment terakhir. Integrasi frontend berhasil; dokumentasi proyek mencatat 9 kategori pengujian manual. Pengujian persistensi dan pemulihan merujuk pada deployment sebelumnya.
+
+CloudWatch Logs mencatat satu eksekusi GET /equipment: Duration 629.65 ms, Billed Duration 1070 ms, Memory Size 128 MB, Max Memory Used 93 MB, Init Duration 440.10 ms (cold start). Ini bukan rata-rata performa sistem.
+
+Bukti: [README Evidence](evidence/README.md) dan [CloudWatch](evidence/cloudwatch-execution-log.png).
+
+Keterbatasan: S3 tidak menyediakan query dan indeks database, autentikasi memakai satu API key bersama, frontend masih lokal, serta belum ada load testing atau throttling khusus.
+
+## 10. Status akhir dan cleanup
+Setelah session timeout 10 Desember 2026, pemeriksaan AWS Console oleh mahasiswa menunjukkan S3, Lambda beserta Function URL, dan CloudWatch Logs tidak lagi tersedia pada lingkungan lab saat ini. Kondisi akhir resource terverifikasi berdasarkan pemeriksaan tersebut, bukan penghapusan manual. Mekanisme penghapusan tidak diketahui. LabRole tidak dihapus.
+
+[Video demonstrasi](https://drive.google.com/file/d/1VWYgPxzGKb9UhgNR2k-9mW61q2AAokYF/view?usp=sharing) | [Deployment ulang](../deployment/deployment-plan.md).
